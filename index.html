@@ -142,22 +142,25 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
-const STORAGE_KEY = "shopping-list-items";
+const SUPABASE_URL = "https://dzdjlfkduidtvqzuepot.supabase.co";
+const SUPABASE_KEY = "sb_publishable_RGmri3CH1VV86LbTclTp3A_RpTOxJG-";
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-function loadItems() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-  } catch {
+let items = [];
+
+async function loadItems() {
+  const { data, error } = await supabaseClient
+    .from("shopping_items")
+    .select("*")
+    .order("created_at", { ascending: true });
+  if (error) {
+    console.error(error);
     return [];
   }
+  return data;
 }
-
-function saveItems(items) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-}
-
-let items = loadItems();
 
 const listEl = document.getElementById("list");
 const inputEl = document.getElementById("item-input");
@@ -204,32 +207,48 @@ function render() {
   summaryEl.textContent = total === 0 ? "" : `총 ${total}개 · 완료 ${checked}개`;
 }
 
-function addItem() {
+async function addItem() {
   const text = inputEl.value.trim();
   if (!text) return;
-  items.push({ id: Date.now() + Math.random(), text, checked: false });
+  const { error } = await supabaseClient
+    .from("shopping_items")
+    .insert({ text, checked: false });
+  if (error) console.error(error);
   inputEl.value = "";
-  saveItems(items);
+  items = await loadItems();
   render();
   inputEl.focus();
 }
 
-function toggleItem(id) {
+async function toggleItem(id) {
   const item = items.find((i) => i.id === id);
-  if (item) item.checked = !item.checked;
-  saveItems(items);
+  if (!item) return;
+  const { error } = await supabaseClient
+    .from("shopping_items")
+    .update({ checked: !item.checked })
+    .eq("id", id);
+  if (error) console.error(error);
+  items = await loadItems();
   render();
 }
 
-function deleteItem(id) {
-  items = items.filter((i) => i.id !== id);
-  saveItems(items);
+async function deleteItem(id) {
+  const { error } = await supabaseClient
+    .from("shopping_items")
+    .delete()
+    .eq("id", id);
+  if (error) console.error(error);
+  items = await loadItems();
   render();
 }
 
-function clearChecked() {
-  items = items.filter((i) => !i.checked);
-  saveItems(items);
+async function clearChecked() {
+  const { error } = await supabaseClient
+    .from("shopping_items")
+    .delete()
+    .eq("checked", true);
+  if (error) console.error(error);
+  items = await loadItems();
   render();
 }
 
@@ -239,7 +258,10 @@ inputEl.addEventListener("keydown", (e) => {
 });
 clearCheckedBtn.addEventListener("click", clearChecked);
 
-render();
+(async function init() {
+  items = await loadItems();
+  render();
+})();
 </script>
 </body>
 </html>
